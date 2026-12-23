@@ -105,40 +105,35 @@ export async function POST(request: Request) {
     if (fileName) {
       await db.insert(reports).values({ appointmentId: String(appointment.id), fileKey: `demo/sample-only/${String(appointment.id)}`, fileName });
     }
-    const result = {
-      status: 200 as const,
-      booking: {
-        id: String(appointment.id),
-        refNo: String(appointment.ref_no),
-        createdAt: new Date(String(appointment.created_at)).toISOString(),
-        visitType: String(appointment.visit_type),
-        branchId: slot.branchId,
-        departmentId: appointment.department_id ? String(appointment.department_id) : null,
-        doctorId: slot.doctorId,
-        doctorName: doc?.name || "Doctor to be confirmed",
-        slotId: slot.id,
-        startsAt: slot.startsAt.toISOString(),
-        patientName,
-        age,
-        gender,
-        mobile,
-        symptoms,
-        fileName,
-        status: String(appointment.status),
-        notificationNote: "Mock notification (DEMO_MODE) — no SMS/WhatsApp/email sent.",
-      },
+    const booking = {
+      id: String(appointment.id),
+      refNo: String(appointment.ref_no),
+      createdAt: new Date(String(appointment.created_at)).toISOString(),
+      visitType: String(appointment.visit_type),
+      branchId: slot.branchId,
+      departmentId: appointment.department_id ? String(appointment.department_id) : null,
+      doctorId: slot.doctorId,
+      doctorName: doc?.name || "Doctor to be confirmed",
+      slotId: slot.id,
+      startsAt: slot.startsAt.toISOString(),
+      patientName,
+      age,
+      gender,
+      mobile,
+      symptoms,
+      fileName,
+      status: String(appointment.status),
+      notificationNote: "Mock notification (DEMO_MODE) — no SMS/WhatsApp/email sent.",
     };
-
-    if (result.error || !result.booking) return NextResponse.json({ error: result.error || "Could not complete booking." }, { status: result.status || 500 });
 
     // Mock notification: must never lose the booking
     try {
-      console.log("[mock notification] booking confirmed", result.booking.refNo);
+      console.log("[mock notification] booking confirmed", booking.refNo);
     } catch (e) {
       console.error("mock notification failed (booking preserved)", e);
     }
 
-    return NextResponse.json({ ok: true, booking: result.booking, demo: false });
+    return NextResponse.json({ ok: true, booking, demo: false });
   } catch (e) {
     console.error("booking error", e);
     return NextResponse.json({ error: "Could not complete booking. Your details are preserved — please retry." }, { status: 500 });
