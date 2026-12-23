@@ -1,9 +1,9 @@
 export const TREATMENTS = [
-  { slug: "spine-neck-care", name: "Spine & Neck Care", short: "Traditional support for neck and back discomfort under practitioner guidance.", icon: "spine" },
-  { slug: "marma-orthopedic", name: "Marma & Orthopedic", short: "Marma-based supportive care for joint and musculoskeletal concerns.", icon: "joint" },
-  { slug: "liver-care", name: "Liver Care", short: "Traditional wellness support under practitioner guidance.", icon: "liver" },
-  { slug: "urinary-health", name: "Urinary Health", short: "Confidential consultation and supportive traditional care.", icon: "urinary" },
-  { slug: "panchakarma", name: "Panchakarma", short: "Classical Ayurveda therapies planned by qualified practitioners.", icon: "panchakarma" },
+  { slug: "spine-neck-care", name: "Spine & Neck Care", short: "Traditional support for neck and back discomfort under practitioner guidance.", icon: "spine", image: "/images/gallery-4.png" },
+  { slug: "marma-orthopedic", name: "Marma & Orthopedic", short: "Marma-based supportive care for joint and musculoskeletal concerns.", icon: "joint", image: "/images/gallery-3.png" },
+  { slug: "liver-care", name: "Liver Care", short: "Traditional wellness support under practitioner guidance.", icon: "liver", image: "/images/gallery-5.png" },
+  { slug: "urinary-health", name: "Urinary Health", short: "Confidential consultation and supportive traditional care.", icon: "urinary", image: "/images/gallery-7.png" },
+  { slug: "panchakarma", name: "Panchakarma", short: "Classical Ayurveda therapies planned by qualified practitioners.", icon: "panchakarma", image: "/images/gallery-1.png" },
 ] as const;
 
 export type TreatmentSlug = (typeof TREATMENTS)[number]["slug"];

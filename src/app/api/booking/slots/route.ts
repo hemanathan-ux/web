@@ -49,10 +49,19 @@ export async function GET(request: Request) {
     const startUtc = new Date(Date.UTC(y, m - 1, d, 0, 0, 0) - 330 * 60 * 1000);
     const endUtc = new Date(startUtc.getTime() + 24 * 60 * 60 * 1000);
 
+    const demoBranchName =
+      branchId === "demo-branch-edappal" ? "Edappal" :
+      branchId === "demo-branch-alathiyur" ? "Alathiyur" :
+      null;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(branchId);
+
     const conditions = [gte(slots.startsAt, startUtc), lt(slots.startsAt, endUtc)];
-    if (visitType === "in_clinic" && branchId) conditions.push(eq(slots.branchId, branchId));
+    if (visitType === "in_clinic" && branchId) {
+      if (isUuid) conditions.push(eq(slots.branchId, branchId));
+      else if (demoBranchName) conditions.push(eq(branches.name, demoBranchName));
+    }
     if (visitType === "video") conditions.push(sql`${slots.branchId} is null`);
-    if (doctorId && doctorId !== "any") conditions.push(eq(slots.doctorId, doctorId));
+    if (doctorId && doctorId !== "any" && /^[0-9a-f-]{36}$/i.test(doctorId)) conditions.push(eq(slots.doctorId, doctorId));
     if (departmentId) conditions.push(eq(departments.slug, departmentId));
 
     const rows = await db

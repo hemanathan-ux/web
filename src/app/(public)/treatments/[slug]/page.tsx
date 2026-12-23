@@ -1,4 +1,5 @@
-﻿import Link from "next/link";
+﻿import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarDays, CheckCircle2, Clock, Phone } from "lucide-react";
 import { TREATMENT_DETAILS, TREATMENTS } from "@/lib/site-data";
@@ -24,11 +25,23 @@ export default async function TreatmentDetailPage({ params }: Props) {
   return (
     <>
       <section className="bg-surface border-b border-border">
-        <div className="container-page py-10 lg:py-14">
-          <p className="text-[14px] text-muted mb-3"><Link href="/treatments" className="hover:text-primary underline-offset-4 hover:underline">Treatments</Link> <span aria-hidden="true">/</span> <span className="text-on-background">{t.name}</span></p>
-          <p className="text-[14px] font-semibold text-primary mb-2">Department</p>
-          <h1 className="font-headline text-on-background mb-3">{t.name}</h1>
-          <p className="text-[17px] text-muted max-w-[760px] leading-[1.8]">{t.summary}</p>
+        <div className="container-page py-10 lg:py-14 grid gap-8 lg:grid-cols-[1fr_420px] items-center">
+          <div>
+            <p className="text-[14px] text-muted mb-3"><Link href="/treatments" className="hover:text-primary underline-offset-4 hover:underline">Treatments</Link> <span aria-hidden="true">/</span> <span className="text-on-background">{t.name}</span></p>
+            <p className="text-[14px] font-semibold text-primary mb-2">Department</p>
+            <h1 className="font-headline text-on-background mb-3">{t.name}</h1>
+            <p className="text-[17px] text-muted max-w-[760px] leading-[1.8]">{t.summary}</p>
+          </div>
+          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[12px] border border-border bg-[#e8efe9]">
+            <Image
+              src={TREATMENTS.find((x) => x.slug === slug)?.image ?? "/images/gallery-1.png"}
+              alt={`${t.name} (clinic photo)`}
+              fill
+              priority
+              className="object-cover"
+              sizes="(max-width: 1024px) 100vw, 420px"
+            />
+          </div>
         </div>
       </section>
 

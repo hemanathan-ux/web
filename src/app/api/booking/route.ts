@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { appointments, doctors, patients, reports, slots, users } from "@/db/schema";
+import { doctors, patients, reports, slots, users } from "@/db/schema";
 import { isValidMobile, normalizeMobile } from "@/lib/booking";
 import { demoBookings, demoRefNo, demoSlots } from "@/lib/demo-store";
 import { demoLeaves } from "@/lib/demo-admin";
@@ -66,68 +66,68 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, booking, demo: true });
     }
 
-    // Real DB path (still DEMO_MODE: fictional data only). Capacity checked inside a transaction.
+    // Real DB path (still DEMO_MODE: fictional data only).
+    // Uses neon-http (no transactions), so capacity is enforced by an atomic conditional insert.
     const db = getDb();
-    const result = await db.transaction(async (tx) => {
-      const [slot] = await tx.select().from(slots).where(eq(slots.id, slotId)).limit(1);
-      if (!slot) return { error: "This slot is no longer available.", status: 404 as const };
-      const [countRow] = await tx
-        .select({ c: sql<number>`count(*)::int` })
-        .from(appointments)
-        .where(and(eq(appointments.slotId, slotId), sql`${appointments.status} in ('pending','confirmed','completed')`));
-      const taken = Number(countRow?.c || 0);
-      if (taken >= slot.capacity) return { error: "This slot just filled up. Please choose another slot.", status: 409 as const };
+    const [slot] = await db.select().from(slots).where(eq(slots.id, slotId)).limit(1);
+    if (!slot) return NextResponse.json({ error: "This slot is no longer available. Please choose another." }, { status: 409 });
 
-      const [doc] = await tx.select().from(doctors).where(eq(doctors.id, slot.doctorId)).limit(1);
+    const [doc] = await db.select().from(doctors).where(eq(doctors.id, slot.doctorId)).limit(1);
 
-      // Find or create sample/demo patient (no real patient data in DEMO_MODE)
-      let user = (await tx.select().from(users).where(eq(users.mobile, mobile)).limit(1))[0];
-      if (!user) [user] = await tx.insert(users).values({ mobile, role: "patient", active: true }).returning();
-      let patient = (await tx.select().from(patients).where(eq(patients.userId, user.id)).limit(1))[0];
-      if (!patient) {
-        [patient] = await tx.insert(patients).values({ userId: user.id, name: patientName, age: ageNum, gender, consentAt: new Date() }).returning();
-      }
+    // Find or create sample/demo patient (no real patient data in DEMO_MODE)
+    let user = (await db.select().from(users).where(eq(users.mobile, mobile)).limit(1))[0];
+    if (!user) [user] = await db.insert(users).values({ mobile, role: "patient", active: true }).returning();
+    let patient = (await db.select().from(patients).where(eq(patients.userId, user.id)).limit(1))[0];
+    if (!patient) {
+      [patient] = await db.insert(patients).values({ userId: user.id, name: patientName, age: ageNum, gender, consentAt: new Date() }).returning();
+    } else {
+      await db.update(patients).set({ name: patientName, age: ageNum, gender }).where(eq(patients.id, patient.id));
+    }
 
-      const refNo = `BAMC-${Math.floor(1000 + Math.random() * 9000)}`;
-      const [appointment] = await tx.insert(appointments).values({
-        refNo,
-        patientId: patient.id,
-        slotId: slot.id,
-        departmentId: doc?.departmentId || null,
-        visitType: body.visitType === "video" ? "video" : "in_clinic",
-        status: "confirmed",
-        symptoms: symptoms || null,
+    const refNo = `BAMC-${Math.floor(1000 + Math.random() * 9000)}`;
+    const inserted = await db.execute(sql`
+      insert into appointments (ref_no, patient_id, slot_id, department_id, visit_type, status, symptoms, branch_id, doctor_id)
+      select ${refNo}, ${patient.id}::uuid, ${slot.id}::uuid, ${doc?.departmentId || null}::uuid,
+             ${body.visitType === "video" ? "video" : "in_clinic"}::visit_type, 'confirmed'::booking_status,
+             ${symptoms || null}, ${slot.branchId}::uuid, ${slot.doctorId}::uuid
+      where (
+        select count(*)::int from appointments a
+        where a.slot_id = ${slot.id}::uuid and a.status in ('pending','confirmed','completed')
+      ) < ${slot.capacity}
+      returning id, ref_no, created_at, visit_type, status, branch_id, department_id, doctor_id
+    `);
+    const rows = (inserted as unknown as { rows?: Array<Record<string, unknown>> }).rows ?? (inserted as unknown as Array<Record<string, unknown>>);
+    const appointment = rows[0];
+    if (!appointment) {
+      return NextResponse.json({ error: "This slot just filled up. Please choose another slot." }, { status: 409 });
+    }
+
+    if (fileName) {
+      await db.insert(reports).values({ appointmentId: String(appointment.id), fileKey: `demo/sample-only/${String(appointment.id)}`, fileName });
+    }
+    const result = {
+      status: 200 as const,
+      booking: {
+        id: String(appointment.id),
+        refNo: String(appointment.ref_no),
+        createdAt: new Date(String(appointment.created_at)).toISOString(),
+        visitType: String(appointment.visit_type),
         branchId: slot.branchId,
+        departmentId: appointment.department_id ? String(appointment.department_id) : null,
         doctorId: slot.doctorId,
-      }).returning();
-
-      if (fileName) {
-        await tx.insert(reports).values({ appointmentId: appointment.id, fileKey: `demo/sample-only/${appointment.id}`, fileName });
-      }
-      return {
-        status: 200 as const,
-        booking: {
-          id: appointment.id,
-          refNo: appointment.refNo,
-          createdAt: appointment.createdAt.toISOString(),
-          visitType: appointment.visitType,
-          branchId: slot.branchId,
-          departmentId: appointment.departmentId,
-          doctorId: slot.doctorId,
-          doctorName: doc?.name || "Doctor to be confirmed",
-          slotId: slot.id,
-          startsAt: slot.startsAt.toISOString(),
-          patientName,
-          age,
-          gender,
-          mobile,
-          symptoms,
-          fileName,
-          status: appointment.status,
-          notificationNote: "Mock notification (DEMO_MODE) — no SMS/WhatsApp/email sent.",
-        },
-      };
-    });
+        doctorName: doc?.name || "Doctor to be confirmed",
+        slotId: slot.id,
+        startsAt: slot.startsAt.toISOString(),
+        patientName,
+        age,
+        gender,
+        mobile,
+        symptoms,
+        fileName,
+        status: String(appointment.status),
+        notificationNote: "Mock notification (DEMO_MODE) — no SMS/WhatsApp/email sent.",
+      },
+    };
 
     if (result.error || !result.booking) return NextResponse.json({ error: result.error || "Could not complete booking." }, { status: result.status || 500 });
 
